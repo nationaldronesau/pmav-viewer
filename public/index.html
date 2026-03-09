@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="View Property Maps of Assessable Vegetation (PMAV) on Queensland satellite imagery. Search by lot/plan or address.">
+    <meta name="theme-color" content="#1a5f2a">
+    <title>PMAV Viewer - Queensland Vegetation Maps</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Application Styles -->
+    <link rel="stylesheet" href="/styles.css" />
+
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header__brand">
+            <h1 class="header__title">
+                <span class="header__title-icon" aria-hidden="true">🌿</span>
+                PMAV Viewer
+            </h1>
+            <div class="header__subtitle">Queensland Property Map of Assessable Vegetation</div>
+        </div>
+        <div class="header__actions">
+            <button class="header__help-btn" id="help-btn" aria-label="Open help">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+                <span>Help</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="main-container">
+        <!-- Sidebar -->
+        <aside class="sidebar" role="complementary" aria-label="Search and results panel">
+            <!-- Warning Banner -->
+            <div class="warning-banner" id="warning-banner" role="alert">
+                <div class="warning-banner__header">
+                    <h2 class="warning-banner__title">
+                        <span class="warning-banner__title-icon" aria-hidden="true">⚠️</span>
+                        Important Notice
+                    </h2>
+                    <button class="warning-banner__dismiss" id="dismiss-warning" aria-label="Dismiss warning">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"/>
+                            <line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </button>
+                </div>
+                <p class="warning-banner__text">
+                    New federal EPBC Act changes may affect vegetation management. This tool shows current state-level PMAV data. Always verify with official sources before clearing.
+                </p>
+            </div>
+
+            <!-- Search Section -->
+            <section class="search-section" aria-labelledby="search-title">
+                <h2 class="search-section__title" id="search-title">Search Property</h2>
+
+                <!-- Search Tabs -->
+                <div class="search-tabs" role="tablist" aria-label="Search method">
+                    <button class="tab-btn active" role="tab" id="tab-lotplan" aria-selected="true" aria-controls="panel-lotplan" data-tab="lotplan">
+                        Lot/Plan
+                    </button>
+                    <button class="tab-btn" role="tab" id="tab-address" aria-selected="false" aria-controls="panel-address" data-tab="address">
+                        Address
+                    </button>
+                </div>
+
+                <!-- Lot/Plan Search -->
+                <div id="panel-lotplan" role="tabpanel" aria-labelledby="tab-lotplan">
+                    <div class="search-input-group">
+                        <label for="lotplan-input" class="visually-hidden">Enter lot and plan number</label>
+                        <input type="text"
+                               class="search-input"
+                               id="lotplan-input"
+                               placeholder="e.g., 10SP234567"
+                               autocomplete="off"
+                               autocapitalize="characters"
+                               spellcheck="false">
+                        <button class="search-btn" id="search-lotplan-btn">
+                            <span class="search-btn__text">Search</span>
+                            <span class="search-btn__spinner" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                    <p class="help-text">Enter lot and plan number without spaces (e.g., 22SP241556)</p>
+
+                    <!-- Demo Examples -->
+                    <div class="demo-examples">
+                        <p class="demo-examples__title">Try these examples:</p>
+                        <div class="demo-examples__list">
+                            <button class="demo-btn" data-lotplan="2RP884818" title="Rural property with PMAV - multiple categories">
+                                2RP884818
+                            </button>
+                            <button class="demo-btn" data-lotplan="22SP241556" title="Property with B and C categories">
+                                22SP241556
+                            </button>
+                            <button class="demo-btn" data-lotplan="10PN141" title="Large rural lot with many parcels">
+                                10PN141
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Address Search -->
+                <div id="panel-address" role="tabpanel" aria-labelledby="tab-address" hidden>
+                    <div class="search-input-group">
+                        <label for="address-input" class="visually-hidden">Enter Queensland address</label>
+                        <input type="text"
+                               class="search-input"
+                               id="address-input"
+                               placeholder="Enter address..."
+                               autocomplete="off"
+                               spellcheck="false">
+                        <button class="search-btn" id="search-address-btn">
+                            <span class="search-btn__text">Search</span>
+                            <span class="search-btn__spinner" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                    <p class="help-text">Enter a Queensland address to find nearby properties</p>
+                </div>
+            </section>
+
+            <!-- Results Section -->
+            <section class="results-section" id="results-section" aria-labelledby="results-title" aria-live="polite">
+                <!-- Empty State -->
+                <div class="no-results" id="no-results">
+                    <svg class="no-results__icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                    </svg>
+                    <p class="no-results__title">Search for a property</p>
+                    <p class="no-results__text">Enter a lot/plan number or address to view PMAV data</p>
+                    <p class="no-results__hint">Or click on the map when zoomed in</p>
+                </div>
+
+                <!-- Results Content -->
+                <div id="results-content" hidden>
+                    <h3 class="results-section__header" id="results-title">
+                        <span class="status-dot status-dot--found" id="status-dot" aria-hidden="true"></span>
+                        Property Results
+                    </h3>
+                    <div id="property-cards" role="list"></div>
+                </div>
+            </section>
+
+            <!-- Legend Section -->
+            <section class="legend-section" aria-labelledby="legend-title">
+                <h3 class="legend-section__title" id="legend-title">
+                    Vegetation Categories
+                    <button class="legend-section__toggle" id="legend-toggle" aria-expanded="true">
+                        <span class="legend-section__toggle-text">Hide</span>
+                    </button>
+                </h3>
+                <div class="legend-items" id="legend-items" role="list">
+                    <div class="legend-item" role="listitem">
+                        <div class="legend-item__color category-color--a" aria-hidden="true"></div>
+                        <div class="legend-item__text">
+                            <div class="legend-item__title">Category A</div>
+                            <div class="legend-item__description">Vegetation offsets, compliance notices, and vegetation declarations (VDecs)</div>
+                        </div>
+                    </div>
+                    <div class="legend-item" role="listitem">
+                        <div class="legend-item__color category-color--b" aria-hidden="true"></div>
+                        <div class="legend-item__text">
+                            <div class="legend-item__title">Category B</div>
+                            <div class="legend-item__description">Remnant vegetation (protected under the Vegetation Management Act)</div>
+                        </div>
+                    </div>
+                    <div class="legend-item" role="listitem">
+                        <div class="legend-item__color category-color--c" aria-hidden="true"></div>
+                        <div class="legend-item__text">
+                            <div class="legend-item__title">Category C</div>
+                            <div class="legend-item__description">High-value regrowth vegetation requiring assessment</div>
+                        </div>
+                    </div>
+                    <div class="legend-item" role="listitem">
+                        <div class="legend-item__color category-color--r" aria-hidden="true"></div>
+                        <div class="legend-item__text">
+                            <div class="legend-item__title">Category R</div>
+                            <div class="legend-item__description">Reef-regrowth watercourse vegetation in Great Barrier Reef catchments</div>
+                        </div>
+                    </div>
+                    <div class="legend-item" role="listitem">
+                        <div class="legend-item__color category-color--x" aria-hidden="true"></div>
+                        <div class="legend-item__text">
+                            <div class="legend-item__title">Category X</div>
+                            <div class="legend-item__description">Exempt clearing areas (clearing permitted without approval)</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Map Area -->
+        <div id="map" role="application" aria-label="Interactive vegetation map"></div>
+
+        <!-- Layer Controls -->
+        <div class="layer-controls">
+            <h4 class="layer-controls__title">Map Layers</h4>
+            <label class="layer-toggle">
+                <input type="checkbox" id="toggle-pmav" checked>
+                PMAV Layer
+            </label>
+            <label class="layer-toggle">
+                <input type="checkbox" id="toggle-rvm">
+                RVM Layer
+            </label>
+            <div class="basemap-select">
+                <span class="basemap-select__label">Basemap</span>
+                <select id="basemap-select" aria-label="Select basemap">
+                    <option value="satellite">QLD Satellite Imagery</option>
+                    <option value="topo">Topographic</option>
+                    <option value="osm">OpenStreetMap</option>
+                </select>
+            </div>
+        </div>
+    </main>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loading-overlay" role="dialog" aria-modal="true" aria-labelledby="loading-text">
+        <div class="loading-spinner">
+            <div class="spinner" aria-hidden="true"></div>
+            <p class="loading-spinner__text" id="loading-text">Loading vegetation data...</p>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toast-container" aria-live="assertive" aria-atomic="true"></div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Application Script -->
+    <script>
+        /**
+         * PMAV Viewer Application
+         * Queensland Property Map of Assessable Vegetation
+         */
+
+        // =====================================================
+        // CONFIGURATION
+        // =====================================================
+
+        const CONFIG = {
+            mapCenter: [-23.5, 146.5],
+            mapZoom: 6,
+            minClickZoom: 12,
+            categoryColors: {
+                'A': '#e74c3c',
+                'B': '#27ae60',
+                'C': '#f1c40f',
+                'R': '#3498db',
+                'X': '#95a5a6'
+            },
+            toastDuration: 5000
+        };
+
+        // =====================================================
+        // STATE
+        // =====================================================
+
+        let map;
+        let pmavLayer;
+        let rvmLayer;
+        let currentBasemap;
+        const basemaps = {};
+
+        // =====================================================
+        // INITIALIZATION
+        // =====================================================
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeMap();
+            initializeEventListeners();
+            restoreWarningBannerState();
+        });
+
+        function initializeMap() {
+            // Create map
+            map = L.map('map', {
+                zoomControl: true,
+                attributionControl: true
+            }).setView(CONFIG.mapCenter, CONFIG.mapZoom);
+
+            // Define basemaps
+            basemaps.satellite = L.tileLayer(
+                'https://spatial-img.information.qld.gov.au/arcgis/rest/services/Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}',
+                {
+                    maxZoom: 20,
+                    attribution: '&copy; State of Queensland'
+                }
+            );
+
+            basemaps.topo = L.tileLayer(
+                'https://gisservices.information.qld.gov.au/arcgis/rest/services/Basemaps/QldMap_Topo/MapServer/tile/{z}/{y}/{x}',
+                {
+                    maxZoom: 19,
+                    attribution: '&copy; State of Queensland'
+                }
+            );
+
+            basemaps.osm = L.tileLayer(
+                'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                {
+                    maxZoom: 19,
+                    attribution: '&copy; OpenStreetMap contributors'
+                }
+            );
+
+            // Add default basemap
+            currentBasemap = basemaps.satellite;
+            currentBasemap.addTo(map);
+
+            // Create layer groups
+            pmavLayer = L.layerGroup().addTo(map);
+            rvmLayer = L.layerGroup();
+
+            // Map click handler
+            map.on('click', handleMapClick);
+        }
+
+        function initializeEventListeners() {
+            // Tab switching
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', handleTabSwitch);
+            });
+
+            // Search buttons
+            document.getElementById('search-lotplan-btn').addEventListener('click', () => {
+                const lotplan = document.getElementById('lotplan-input').value.trim();
+                if (lotplan) searchByLotplan(lotplan);
+            });
+
+            document.getElementById('search-address-btn').addEventListener('click', () => {
+                const address = document.getElementById('address-input').value.trim();
+                if (address) searchByAddress(address);
+            });
+
+            // Enter key support
+            document.getElementById('lotplan-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    const lotplan = e.target.value.trim();
+                    if (lotplan) searchByLotplan(lotplan);
+                }
+            });
+
+            document.getElementById('address-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    const address = e.target.value.trim();
+                    if (address) searchByAddress(address);
+                }
+            });
+
+            // Demo example buttons
+            document.querySelectorAll('.demo-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const lotplan = btn.dataset.lotplan;
+                    document.getElementById('lotplan-input').value = lotplan;
+                    searchByLotplan(lotplan);
+                });
+            });
+
+            // Basemap switching
+            document.getElementById('basemap-select').addEventListener('change', handleBasemapChange);
+
+            // Layer toggles
+            document.getElementById('toggle-pmav').addEventListener('change', (e) => {
+                if (e.target.checked) {
+                    map.addLayer(pmavLayer);
+                } else {
+                    map.removeLayer(pmavLayer);
+                }
+            });
+
+            document.getElementById('toggle-rvm').addEventListener('change', async (e) => {
+                if (e.target.checked) {
+                    map.addLayer(rvmLayer);
+                    // Load RVM data for current view if we have PMAV data
+                    if (pmavLayer.getLayers().length > 0) {
+                        await loadRvmForCurrentView();
+                    }
+                } else {
+                    map.removeLayer(rvmLayer);
+                }
+            });
+
+            // Warning banner dismiss
+            document.getElementById('dismiss-warning').addEventListener('click', dismissWarningBanner);
+
+            // Legend toggle (mobile)
+            document.getElementById('legend-toggle').addEventListener('click', toggleLegend);
+
+            // Help button
+            document.getElementById('help-btn').addEventListener('click', showHelp);
+        }
+
+        // =====================================================
+        // TAB HANDLING
+        // =====================================================
+
+        function handleTabSwitch(e) {
+            const tab = e.target.dataset.tab;
+
+            // Update tab buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                const isActive = btn.dataset.tab === tab;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-selected', isActive);
+            });
+
+            // Update panels
+            document.getElementById('panel-lotplan').hidden = tab !== 'lotplan';
+            document.getElementById('panel-address').hidden = tab !== 'address';
+        }
+
+        // =====================================================
+        // SEARCH FUNCTIONS
+        // =====================================================
+
+        async function searchByLotplan(lotplan) {
+            const btn = document.getElementById('search-lotplan-btn');
+            setButtonLoading(btn, true);
+
+            try {
+                const response = await fetch(`/api/pmav/query?lotplan=${encodeURIComponent(lotplan)}`);
+                const data = await response.json();
+
+                // Use fallback logic for lot/plan searches too
+                await displayResultsWithFallback(data, lotplan, lotplan, null);
+            } catch (error) {
+                console.error('Search error:', error);
+                showToast('Unable to search. Please check your connection and try again.', 'error');
+            }
+
+            setButtonLoading(btn, false);
+        }
+
+        async function searchByAddress(address) {
+            const btn = document.getElementById('search-address-btn');
+            setButtonLoading(btn, true);
+
+            try {
+                // Geocode address
+                const geocodeResponse = await fetch(`/api/geocode?address=${encodeURIComponent(address)}`);
+                const geocodeData = await geocodeResponse.json();
+
+                if (geocodeData.candidates && geocodeData.candidates.length > 0) {
+                    const location = geocodeData.candidates[0].location;
+                    const matchedAddress = geocodeData.candidates[0].address || address;
+                    map.setView([location.y, location.x], 16);
+
+                    // First, try to get the lot/plan at this location
+                    const reverseResponse = await fetch(`/api/reverse-geocode?lat=${location.y}&lng=${location.x}`);
+                    const reverseData = await reverseResponse.json();
+
+                    let lotplan = null;
+                    if (reverseData.features && reverseData.features.length > 0) {
+                        lotplan = reverseData.features[0].attributes?.lotplan || reverseData.features[0].attributes?.LOTPLAN;
+                    }
+
+                    // Search by lot/plan if found, otherwise by location
+                    let pmavData = null;
+                    if (lotplan) {
+                        const pmavResponse = await fetch(`/api/pmav/query?lotplan=${encodeURIComponent(lotplan)}`);
+                        pmavData = await pmavResponse.json();
+                    } else {
+                        // Fall back to point query
+                        const point = `${location.x},${location.y}`;
+                        const pmavResponse = await fetch(`/api/pmav/query?geometry=${encodeURIComponent(point)}&geometryType=esriGeometryPoint`);
+                        pmavData = await pmavResponse.json();
+                    }
+
+                    // Display results with RVM fallback
+                    await displayResultsWithFallback(pmavData, matchedAddress, lotplan, location);
+                } else {
+                    showToast('Address not found. Please try a different address.', 'warning');
+                }
+            } catch (error) {
+                console.error('Geocode error:', error);
+                showToast('Unable to search address. Please try again.', 'error');
+            }
+
+            setButtonLoading(btn, false);
+        }
+
+        async function handleMapClick(e) {
+            if (map.getZoom() < CONFIG.minClickZoom) {
+                showToast('Zoom in further to select properties', 'info');
+                return;
+            }
+
+            showLoading(true);
+
+            try {
+                const point = `${e.latlng.lng},${e.latlng.lat}`;
+                const response = await fetch(
+                    `/api/pmav/query?geometry=${encodeURIComponent(point)}&geometryType=esriGeometryPoint`
+                );
+                const data = await response.json();
+
+                if (data.features && data.features.length > 0) {
+                    displayResults(data, `Location (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`);
+                } else {
+                    showToast('No PMAV data at this location', 'info');
+                }
+            } catch (error) {
+                console.error('Click query error:', error);
+            }
+
+            showLoading(false);
+        }
+
+        // =====================================================
+        // DISPLAY RESULTS
+        // =====================================================
+
+        async function displayResultsWithFallback(pmavData, searchTerm, lotplan, location) {
+            const hasPmav = pmavData?.features && pmavData.features.length > 0;
+
+            if (hasPmav) {
+                // Display PMAV data
+                displayResults(pmavData, searchTerm, { lotplan, hasPmav: true });
+            } else {
+                // No PMAV - fetch and display RVM data instead
+                let rvmData = null;
+                try {
+                    if (lotplan) {
+                        const rvmResponse = await fetch(`/api/rvm/query?lotplan=${encodeURIComponent(lotplan)}`);
+                        rvmData = await rvmResponse.json();
+                    } else if (location) {
+                        const point = `${location.x},${location.y}`;
+                        const rvmResponse = await fetch(`/api/rvm/query?geometry=${encodeURIComponent(point)}&geometryType=esriGeometryPoint`);
+                        rvmData = await rvmResponse.json();
+                    }
+                } catch (error) {
+                    console.error('RVM fallback error:', error);
+                }
+
+                const hasRvm = rvmData?.features && rvmData.features.length > 0;
+
+                if (hasRvm) {
+                    displayResults(rvmData, searchTerm, { lotplan, hasPmav: false, isRvm: true });
+                    showToast('No PMAV exists for this property. Showing RVM (default vegetation mapping) instead.', 'info');
+                } else {
+                    // No PMAV or RVM data
+                    displayNoResults(searchTerm, lotplan);
+                }
+            }
+        }
+
+        function displayNoResults(searchTerm, lotplan) {
+            pmavLayer.clearLayers();
+            rvmLayer.clearLayers();
+
+            const resultsContent = document.getElementById('results-content');
+            const noResults = document.getElementById('no-results');
+
+            noResults.hidden = false;
+            resultsContent.hidden = true;
+
+            noResults.innerHTML = `
+                <svg class="no-results__icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <p class="no-results__title">No Regulated Vegetation</p>
+                <p class="no-results__text">${lotplan ? `Lot/Plan: ${escapeHtml(lotplan)}` : escapeHtml(searchTerm)}</p>
+                <p class="no-results__hint">This property has no mapped regulated vegetation. Category X (exempt) or urban area.</p>
+            `;
+        }
+
+        function displayResults(data, searchTerm, options = {}) {
+            const { isRvm = false, lotplan: searchedLotplan } = options;
+
+            pmavLayer.clearLayers();
+            if (isRvm) rvmLayer.clearLayers();
+
+            const resultsContent = document.getElementById('results-content');
+            const noResults = document.getElementById('no-results');
+            const propertyCards = document.getElementById('property-cards');
+            const resultsTitle = document.getElementById('results-title');
+
+            if (!data.features || data.features.length === 0) {
+                noResults.hidden = false;
+                resultsContent.hidden = true;
+                noResults.innerHTML = `
+                    <svg class="no-results__icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <p class="no-results__title">No PMAV found</p>
+                    <p class="no-results__text">No PMAV data found for "${escapeHtml(searchTerm)}"</p>
+                    <p class="no-results__hint">This property may be covered by RVM mapping only. Try enabling the RVM layer.</p>
+                `;
+                return;
+            }
+
+            noResults.hidden = true;
+            resultsContent.hidden = false;
+
+            // Update title based on data type
+            if (isRvm) {
+                resultsTitle.innerHTML = `
+                    <span class="status-dot status-dot--rvm" id="status-dot" aria-hidden="true"></span>
+                    RVM Results (No PMAV)
+                `;
+            } else {
+                resultsTitle.innerHTML = `
+                    <span class="status-dot status-dot--found" id="status-dot" aria-hidden="true"></span>
+                    PMAV Results
+                `;
+            }
+
+            // Group by lot/plan - handle both PMAV and RVM field names
+            const groupedData = {};
+            data.features.forEach(feature => {
+                const props = feature.properties;
+                const lotplan = props.lotplan || props.LOTPLAN || 'Unknown';
+
+                if (!groupedData[lotplan]) {
+                    groupedData[lotplan] = {
+                        pmavNo: props.pmav_no || null,
+                        status: props.pmav_stat || null,
+                        categories: {},
+                        isRvm: isRvm
+                    };
+                }
+
+                // Get category from PMAV or RVM fields
+                const cat = props.pmav_cat || props.rvm_cat || props.vm_cat || props.category || 'Unknown';
+                groupedData[lotplan].categories[cat] = (groupedData[lotplan].categories[cat] || 0) + 1;
+            });
+
+            // Generate property cards
+            propertyCards.innerHTML = Object.entries(groupedData).map(([lotplan, info]) => {
+                if (info.isRvm) {
+                    // RVM card styling
+                    return `
+                        <article class="property-card property-card--rvm" role="listitem">
+                            <div class="property-card__header">
+                                <div>
+                                    <div class="property-card__title">${escapeHtml(lotplan)}</div>
+                                    <div class="property-card__subtitle">RVM (Default Mapping)</div>
+                                </div>
+                                <span class="pmav-status pmav-status--rvm">No PMAV</span>
+                            </div>
+                            <div class="rvm-notice">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <line x1="12" y1="16" x2="12" y2="12"/>
+                                    <line x1="12" y1="8" x2="12.01" y2="8"/>
+                                </svg>
+                                <span>This property uses default RVM mapping. Consider applying for a PMAV for a property-specific assessment.</span>
+                            </div>
+                            <div class="category-breakdown">
+                                ${Object.entries(info.categories).map(([cat, count]) => `
+                                    <div class="category-item">
+                                        <div class="category-color category-color--${cat.toLowerCase()}" aria-hidden="true"></div>
+                                        <span>Category ${escapeHtml(cat)}: ${count} area${count > 1 ? 's' : ''}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </article>
+                    `;
+                } else {
+                    // PMAV card styling
+                    const statusClass = info.status === 'Current' ? 'current' :
+                                       info.status ? 'superseded' : 'none';
+                    const statusText = info.status || 'Unknown';
+
+                    return `
+                        <article class="property-card" role="listitem">
+                            <div class="property-card__header">
+                                <div>
+                                    <div class="property-card__title">${escapeHtml(lotplan)}</div>
+                                    <div class="property-card__subtitle">PMAV: ${escapeHtml(info.pmavNo || 'N/A')}</div>
+                                </div>
+                                <span class="pmav-status pmav-status--${statusClass}">${escapeHtml(statusText)}</span>
+                            </div>
+                            <div class="category-breakdown">
+                                ${Object.entries(info.categories).map(([cat, count]) => `
+                                    <div class="category-item">
+                                        <div class="category-color category-color--${cat.toLowerCase()}" aria-hidden="true"></div>
+                                        <span>Category ${escapeHtml(cat)}: ${count} area${count > 1 ? 's' : ''}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </article>
+                    `;
+                }
+            }).join('');
+
+            // Add features to map
+            const targetLayer = isRvm ? rvmLayer : pmavLayer;
+            const bounds = L.latLngBounds();
+
+            data.features.forEach(feature => {
+                const props = feature.properties;
+                const category = props.pmav_cat || props.rvm_cat || props.vm_cat || props.category || 'X';
+                const color = CONFIG.categoryColors[category] || '#999';
+
+                const style = isRvm ? {
+                    fillColor: color,
+                    fillOpacity: 0.4,
+                    color: color,
+                    weight: 2,
+                    dashArray: '5, 5'
+                } : {
+                    fillColor: color,
+                    fillOpacity: 0.5,
+                    color: '#333',
+                    weight: 2
+                };
+
+                const geoJsonLayer = L.geoJSON(feature, {
+                    style: style,
+                    onEachFeature: (feature, layer) => {
+                        const props = feature.properties;
+                        const lotplan = props.lotplan || props.LOTPLAN || 'N/A';
+                        const cat = props.pmav_cat || props.rvm_cat || props.vm_cat || props.category || 'N/A';
+
+                        if (isRvm) {
+                            layer.bindPopup(`
+                                <div style="min-width: 180px;">
+                                    <strong style="font-size: 14px; color: #9b59b6;">RVM Data</strong><br>
+                                    <strong>Lot/Plan:</strong> ${escapeHtml(lotplan)}<br>
+                                    <strong>Category:</strong> ${escapeHtml(cat)}<br>
+                                    <em style="font-size: 11px; color: #666;">Default mapping - no PMAV exists</em>
+                                </div>
+                            `);
+                        } else {
+                            layer.bindPopup(`
+                                <div style="min-width: 180px;">
+                                    <strong style="font-size: 14px;">${escapeHtml(lotplan)}</strong><br>
+                                    <strong>PMAV:</strong> ${escapeHtml(props.pmav_no || 'N/A')}<br>
+                                    <strong>Category:</strong> ${escapeHtml(cat)}<br>
+                                    <strong>Status:</strong> ${escapeHtml(props.pmav_stat || 'N/A')}
+                                </div>
+                            `);
+                        }
+                    }
+                });
+
+                targetLayer.addLayer(geoJsonLayer);
+                bounds.extend(geoJsonLayer.getBounds());
+            });
+
+            // Make sure the layer is visible
+            if (isRvm && !map.hasLayer(rvmLayer)) {
+                map.addLayer(rvmLayer);
+                document.getElementById('toggle-rvm').checked = true;
+            }
+
+            if (bounds.isValid()) {
+                map.fitBounds(bounds, { padding: [50, 50] });
+            }
+        }
+
+        // =====================================================
+        // BASEMAP HANDLING
+        // =====================================================
+
+        function handleBasemapChange(e) {
+            const newBasemap = basemaps[e.target.value];
+            if (newBasemap && newBasemap !== currentBasemap) {
+                map.removeLayer(currentBasemap);
+                newBasemap.addTo(map);
+                currentBasemap = newBasemap;
+            }
+        }
+
+        // =====================================================
+        // UI HELPERS
+        // =====================================================
+
+        function setButtonLoading(button, isLoading) {
+            button.disabled = isLoading;
+            button.classList.toggle('search-btn--loading', isLoading);
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading-overlay').classList.toggle('active', show);
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast--${type}`;
+            toast.innerHTML = `
+                <span class="toast__message">${escapeHtml(message)}</span>
+                <button class="toast__dismiss" aria-label="Dismiss">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            `;
+
+            toast.querySelector('.toast__dismiss').addEventListener('click', () => {
+                toast.remove();
+            });
+
+            container.appendChild(toast);
+
+            // Auto-remove after duration
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    toast.remove();
+                }
+            }, CONFIG.toastDuration);
+        }
+
+        function dismissWarningBanner() {
+            const banner = document.getElementById('warning-banner');
+            banner.classList.add('warning-banner--hidden');
+            localStorage.setItem('pmav-warning-dismissed', 'true');
+        }
+
+        function restoreWarningBannerState() {
+            if (localStorage.getItem('pmav-warning-dismissed') === 'true') {
+                document.getElementById('warning-banner').classList.add('warning-banner--hidden');
+            }
+        }
+
+        function toggleLegend() {
+            const items = document.getElementById('legend-items');
+            const toggle = document.getElementById('legend-toggle');
+            const isCollapsed = items.classList.toggle('collapsed');
+            toggle.setAttribute('aria-expanded', !isCollapsed);
+            toggle.querySelector('.legend-section__toggle-text').textContent = isCollapsed ? 'Show' : 'Hide';
+        }
+
+        function showHelp() {
+            const helpModal = document.getElementById('help-modal');
+            if (helpModal) {
+                helpModal.hidden = false;
+            } else {
+                showToast('Help: Search by lot/plan (e.g., 10SP234567) or address. Click on map when zoomed in to query PMAV data.', 'info');
+            }
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // =====================================================
+        // RVM LAYER SUPPORT
+        // =====================================================
+
+        async function loadRvmForCurrentView() {
+            const bounds = map.getBounds();
+            const bbox = `${bounds.getWest()},${bounds.getSouth()},${bounds.getEast()},${bounds.getNorth()}`;
+
+            try {
+                const response = await fetch(`/api/rvm/query?bbox=${encodeURIComponent(bbox)}`);
+                const data = await response.json();
+                displayRvmData(data);
+            } catch (error) {
+                console.error('RVM load error:', error);
+            }
+        }
+
+        async function loadRvmByLotplan(lotplan) {
+            try {
+                const response = await fetch(`/api/rvm/query?lotplan=${encodeURIComponent(lotplan)}`);
+                const data = await response.json();
+                displayRvmData(data);
+            } catch (error) {
+                console.error('RVM load error:', error);
+            }
+        }
+
+        function displayRvmData(data) {
+            rvmLayer.clearLayers();
+
+            if (!data.features || data.features.length === 0) return;
+
+            data.features.forEach(feature => {
+                const geoJsonLayer = L.geoJSON(feature, {
+                    style: {
+                        fillColor: '#9b59b6',
+                        fillOpacity: 0.25,
+                        color: '#9b59b6',
+                        weight: 2,
+                        dashArray: '5, 5'
+                    },
+                    onEachFeature: (f, layer) => {
+                        const props = f.properties;
+                        layer.bindPopup(`
+                            <div style="min-width: 180px;">
+                                <strong style="font-size: 14px; color: #9b59b6;">RVM Data</strong><br>
+                                <strong>Lot/Plan:</strong> ${escapeHtml(props.lotplan || 'N/A')}<br>
+                                <strong>Category:</strong> ${escapeHtml(props.rvm_cat || props.category || 'N/A')}
+                            </div>
+                        `);
+                    }
+                });
+
+                rvmLayer.addLayer(geoJsonLayer);
+            });
+        }
+
+        // =====================================================
+        // CLOSE HELP MODAL
+        // =====================================================
+
+        document.addEventListener('click', (e) => {
+            const helpModal = document.getElementById('help-modal');
+            if (helpModal && e.target === helpModal) {
+                helpModal.hidden = true;
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const helpModal = document.getElementById('help-modal');
+                if (helpModal && !helpModal.hidden) {
+                    helpModal.hidden = true;
+                }
+            }
+        });
+    </script>
+
+    <!-- Help Modal -->
+    <div id="help-modal" class="modal-overlay" hidden>
+        <div class="modal" role="dialog" aria-labelledby="modal-title" aria-modal="true">
+            <div class="modal__header">
+                <h2 id="modal-title" class="modal__title">How to Use PMAV Viewer</h2>
+                <button class="modal__close" onclick="document.getElementById('help-modal').hidden = true" aria-label="Close help">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal__body">
+                <h3>What is PMAV?</h3>
+                <p>A Property Map of Assessable Vegetation (PMAV) is a certified map showing vegetation categories on your property. Once certified by the Queensland Government, it supersedes the regulated vegetation management map.</p>
+
+                <h3>Searching for Properties</h3>
+                <ul>
+                    <li><strong>Lot/Plan:</strong> Enter the lot and plan number without spaces (e.g., 10SP234567, 22SP241556)</li>
+                    <li><strong>Address:</strong> Enter any Queensland address to find nearby PMAV data</li>
+                    <li><strong>Map Click:</strong> Zoom to level 12+ and click on the map to query that location</li>
+                </ul>
+
+                <h3>Understanding Vegetation Categories</h3>
+                <ul>
+                    <li><strong>Category A:</strong> Areas subject to offsets, compliance notices, or vegetation declarations</li>
+                    <li><strong>Category B:</strong> Remnant vegetation - protected under the Vegetation Management Act</li>
+                    <li><strong>Category C:</strong> High-value regrowth vegetation requiring assessment</li>
+                    <li><strong>Category R:</strong> Reef-regrowth watercourse vegetation in GBR catchments</li>
+                    <li><strong>Category X:</strong> Exempt clearing areas - clearing may be permitted</li>
+                </ul>
+
+                <h3>PMAV vs RVM</h3>
+                <p><strong>PMAV</strong> (Property Map of Assessable Vegetation) is a certified property-specific map that supersedes the default RVM mapping.</p>
+                <p><strong>RVM</strong> (Regulated Vegetation Management) is the default state-wide vegetation mapping used when no PMAV exists.</p>
+
+                <h3>Important Disclaimer</h3>
+                <p style="background: #fff3cd; padding: 12px; border-radius: 6px; border-left: 4px solid #ffc107;">
+                    This tool provides indicative data only. Always verify with official Queensland Government sources before undertaking any vegetation clearing. New federal EPBC Act changes may impose additional requirements.
+                </p>
+
+                <h3>Official Resources</h3>
+                <ul>
+                    <li><a href="https://www.qld.gov.au/environment/land/management/vegetation/maps/map-correction" target="_blank" rel="noopener">QLD PMAV Map Correction</a></li>
+                    <li><a href="https://qldglobe.information.qld.gov.au/" target="_blank" rel="noopener">QLD Globe</a></li>
+                    <li><a href="https://www.data.qld.gov.au/dataset/vegetation-management-act-series" target="_blank" rel="noopener">Vegetation Management Open Data</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            padding: 1rem;
+        }
+
+        .modal-overlay[hidden] {
+            display: none;
+        }
+
+        .modal {
+            background: white;
+            border-radius: 12px;
+            max-width: 640px;
+            width: 100%;
+            max-height: 85vh;
+            overflow: hidden;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.25);
+        }
+
+        .modal__header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid #eee;
+            background: #f8f9fa;
+        }
+
+        .modal__title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #1a5f2a;
+            margin: 0;
+        }
+
+        .modal__close {
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            padding: 0.5rem;
+            color: #666;
+            border-radius: 6px;
+            transition: background 0.15s;
+        }
+
+        .modal__close:hover {
+            background: #e9ecef;
+        }
+
+        .modal__body {
+            padding: 1.5rem;
+            overflow-y: auto;
+            max-height: calc(85vh - 60px);
+        }
+
+        .modal__body h3 {
+            font-size: 1rem;
+            color: #1a5f2a;
+            margin: 1.5rem 0 0.5rem;
+            font-weight: 600;
+        }
+
+        .modal__body h3:first-child {
+            margin-top: 0;
+        }
+
+        .modal__body p {
+            color: #555;
+            line-height: 1.6;
+            margin-bottom: 0.75rem;
+        }
+
+        .modal__body ul {
+            margin: 0.5rem 0 1rem;
+            padding-left: 1.25rem;
+        }
+
+        .modal__body li {
+            color: #555;
+            line-height: 1.6;
+            margin-bottom: 0.5rem;
+        }
+
+        .modal__body a {
+            color: #1a5f2a;
+            text-decoration: none;
+        }
+
+        .modal__body a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 640px) {
+            .modal {
+                max-height: 90vh;
+            }
+            .modal__body {
+                max-height: calc(90vh - 60px);
+            }
+        }
+    </style>
+</body>
+</html>
